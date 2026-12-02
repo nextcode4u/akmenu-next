@@ -492,7 +492,12 @@ void cMainWnd::launchSelected() {
     if (fullPath.empty()) return;
     if (fullPath == "dsilauncher:" && _mainList->getCurrentDir().empty()) {
         themeMusic().stop();
-        launchDsiMenu();
+        if (!launchDsiMenu()) {
+            themeMusic().start();
+            printError(lang().GetString("loader", "dsi menu unavailable",
+                                        "Could not open the DSi Menu. Check NAND access and any "
+                                        "patched launcher.dsi."));
+        }
         return;
     }
     if (fullPath.back() == '/') {
