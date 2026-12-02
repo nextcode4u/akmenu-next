@@ -105,16 +105,14 @@ bool hasDsiMenuLauncher() {
     return patched == PatchedMenu::Valid || (patched == PatchedMenu::Missing && hasStockMenu());
 }
 
-bool launchDsiMenu() {
+bool launchDsiMenu(bool (*prepare)(bool patched)) {
     if (!canAccessDsiMenu()) return false;
-    switch (probePatchedMenu()) {
-        case PatchedMenu::Valid:
-            memset((void*)0x02000300, 0, 0x20);
-            return bootUnlaunchPath(patchedMenuPath);
-        case PatchedMenu::Invalid:
-            return false;
-        case PatchedMenu::Missing:
-            break;
+    const auto patched = probePatchedMenu();
+    if (patched == PatchedMenu::Invalid) return false;
+    if (!prepare(patched == PatchedMenu::Valid)) return true;
+    if (patched == PatchedMenu::Valid) {
+        memset((void*)0x02000300, 0, 0x20);
+        return bootUnlaunchPath(patchedMenuPath);
     }
 
     memset((void*)0x02000800, 0, 12);

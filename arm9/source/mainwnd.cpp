@@ -491,8 +491,23 @@ void cMainWnd::launchSelected() {
     std::string romName = _mainList->getSelectedShowName();
     if (fullPath.empty()) return;
     if (fullPath == "dsilauncher:" && _mainList->getCurrentDir().empty()) {
-        themeMusic().stop();
-        if (!launchDsiMenu()) {
+        const auto prepare = [](bool patched) {
+            if (patched && messageBox(
+                    nullptr,
+                    lang().GetString("loader", "patched dsi menu title", "Patched DSi Menu"),
+                    lang().GetString("loader", "patched dsi menu notice",
+                                     "If the next screen goes white, press A again to continue."),
+                    MB_OK_CANCEL) != ID_OK)
+                return false;
+
+            themeMusic().stop();
+            // Don't carry the confirmation press into the patched menu's input wait.
+            if (patched) {
+                while (updateInput().keysHeld & KEY_A) swiWaitForVBlank();
+            }
+            return true;
+        };
+        if (!launchDsiMenu(prepare)) {
             themeMusic().start();
             printError(lang().GetString("loader", "dsi menu unavailable",
                                         "Could not open the DSi Menu. Check NAND access and any "

@@ -1,4 +1,5 @@
 #pragma once
 
 bool hasDsiMenuLauncher();
-bool launchDsiMenu();
+// Call prepare before touching the boot request. A cancelled launch is handled.
+bool launchDsiMenu(bool (*prepare)(bool patched));
