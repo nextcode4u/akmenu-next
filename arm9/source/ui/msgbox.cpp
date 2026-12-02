@@ -7,6 +7,8 @@
     SPDX-License-Identifier: GPL-3.0-or-later
 */
 
+#include <algorithm>
+
 #include "msgbox.h"
 #include "fontfactory.h"
 #include "language.h"
@@ -15,7 +17,8 @@
 namespace akui {
 
 cMessageBox::cMessageBox(s32 x, s32 y, u32 w, u32 h, cWindow* parent, const std::string& title,
-                         const std::string& msg, u32 style)
+                         const std::string& msg, u32 style, const std::string& okLabel,
+                         const std::string& cancelLabel)
     : cForm(x, y, w, h, parent, title) {
     u32 largestLineWidth = 0;
     size_t pos1 = 0;
@@ -56,8 +59,12 @@ cMessageBox::cMessageBox(s32 x, s32 y, u32 w, u32 h, cWindow* parent, const std:
     _buttonYES = NULL;
     _buttonNO = NULL;
 
-    _buttonOK = new cButton(0, 0, 46, 18, this, "\x01 OK");
-    _buttonOK->setText("\x01 " + LANG("message box", "ok"));
+    const auto labelWidth = [](const std::string& label, const std::string& text) -> u32 {
+        if (label.empty()) return 46;
+        return std::max<u32>(46, font().getStringScreenWidth(text.c_str(), text.size()) + 12);
+    };
+    const std::string okText = "\x01 " + (okLabel.empty() ? LANG("message box", "ok") : okLabel);
+    _buttonOK = new cButton(0, 0, labelWidth(okLabel, okText), 18, this, okText);
     _buttonOK->setStyle(cButton::press);
     _buttonOK->hide();
 
@@ -66,8 +73,9 @@ cMessageBox::cMessageBox(s32 x, s32 y, u32 w, u32 h, cWindow* parent, const std:
     _buttonOK->clicked.connect(this, &cMessageBox::onOK);
     addChildWindow(_buttonOK);
 
-    _buttonCANCEL = new cButton(0, 0, 46, 18, this, "\x02 Cancel");
-    _buttonCANCEL->setText("\x02 " + LANG("message box", "cancel"));
+    const std::string cancelText =
+        "\x02 " + (cancelLabel.empty() ? LANG("message box", "cancel") : cancelLabel);
+    _buttonCANCEL = new cButton(0, 0, labelWidth(cancelLabel, cancelText), 18, this, cancelText);
     _buttonCANCEL->setStyle(cButton::press);
     _buttonCANCEL->hide();
     _buttonCANCEL->loadAppearance(SFN_BUTTON3);
@@ -212,9 +220,10 @@ cWindow& cMessageBox::loadAppearance(const std::string& aFileName) {
     return *this;
 }
 
-u32 messageBox(cWindow* parent, const std::string& title, const std::string& msg, u32 style) {
+u32 messageBox(cWindow* parent, const std::string& title, const std::string& msg, u32 style,
+               const std::string& okLabel, const std::string& cancelLabel) {
     // check point 如果出现奇怪的对话框消失问题就检查这里
-    cMessageBox msgbox(12, 36, 232, 120, parent, title, msg, style);
+    cMessageBox msgbox(12, 36, 232, 120, parent, title, msg, style, okLabel, cancelLabel);
     // cMessageBox msgbox( 0, 0, 256, 192, parent, text, style );
 
     return msgbox.doModal();

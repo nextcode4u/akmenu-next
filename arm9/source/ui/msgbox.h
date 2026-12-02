@@ -31,11 +31,9 @@ namespace akui {
 
 class cMessageBox : public cForm {
   public:
-    friend u32 messageBox(cWindow* parent, const std::string& title, const std::string& msg,
-                          u32 style);
-
     cMessageBox(s32 x, s32 y, u32 w, u32 h, cWindow* parent, const std::string& title,
-                const std::string& msg, u32 style);
+                const std::string& msg, u32 style, const std::string& okLabel = {},
+                const std::string& cancelLabel = {});
 
     ~cMessageBox();
 
@@ -76,7 +74,8 @@ class cMessageBox : public cForm {
     cFormDesc _renderDesc;
 };
 
-u32 messageBox(cWindow* parent, const std::string& title, const std::string& msg, u32 style);
+u32 messageBox(cWindow* parent, const std::string& title, const std::string& msg, u32 style,
+               const std::string& okLabel = {}, const std::string& cancelLabel = {});
 
   // namespace akui
 

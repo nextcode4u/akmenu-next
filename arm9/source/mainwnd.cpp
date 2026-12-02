@@ -496,8 +496,11 @@ void cMainWnd::launchSelected() {
                     nullptr,
                     lang().GetString("loader", "patched dsi menu title", "Patched DSi Menu"),
                     lang().GetString("loader", "patched dsi menu notice",
-                                     "If the next screen goes white, press A again to continue."),
-                    MB_OK_CANCEL) != ID_OK)
+                                     "If the screen goes white, wait a moment, then press any "
+                                     "button to continue."),
+                    MB_OK_CANCEL,
+                    lang().GetString("loader", "patched dsi menu continue", "Continue"),
+                    lang().GetString("loader", "patched dsi menu back", "Back")) != ID_OK)
                 return false;
 
             themeMusic().stop();
