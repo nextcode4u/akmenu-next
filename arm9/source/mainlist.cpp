@@ -126,6 +126,8 @@ cMainList::cMainList(s32 x, s32 y, u32 w, u32 h, cWindow* parent, const std::str
                 _topRecent = 3;
                 _topSlot2 = 4;
                 _topSlot1 = 5;
+                _showDsiLauncher = hasDsiMenuLauncher();
+                if (_showDsiLauncher) ++_topCount;
             } else {
                 _topCount = 3;
                 _topuSD = 0;

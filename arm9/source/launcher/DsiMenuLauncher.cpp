@@ -16,13 +16,13 @@ namespace {
 constexpr char patchedMenuPath[] = "nand:/launcher.dsi";
 
 enum class PatchedMenu { Missing, Valid, Invalid };
+enum class MenuRoute { Unavailable, Stock, Patched };
 
-bool canAccessDsiMenu() {
-    if (!fsManager().isDsiSdMode()) return false;
-
+bool isDsiConsole() {
+    if (!isDSiMode()) return false;
     fifoSendValue32(FIFO_USER_01, MENU_MSG_IS_3DS);
     fifoWaitValue32(FIFO_USER_01);
-    return !fifoGetValue32(FIFO_USER_01) && fsManager().mountNand();
+    return !fifoGetValue32(FIFO_USER_01);
 }
 
 u32 readLe32(const unsigned char* bytes) {
@@ -31,10 +31,6 @@ u32 readLe32(const unsigned char* bytes) {
 
 PatchedMenu probePatchedMenu() {
     struct stat st;
-    // An SDNAND installation keeps the existing MENU request, even if NAND
-    // also holds a language-patched menu.
-    if (stat("sd:/hiya/bootloader.nds", &st) == 0 && S_ISREG(st.st_mode))
-        return PatchedMenu::Missing;
     if (stat(patchedMenuPath, &st) != 0)
         return errno == ENOENT ? PatchedMenu::Missing : PatchedMenu::Invalid;
     if (!S_ISREG(st.st_mode) || st.st_size < 0x1000) return PatchedMenu::Invalid;
@@ -62,7 +58,6 @@ PatchedMenu probePatchedMenu() {
 }
 
 bool hasStockMenu() {
-
     int region = EOF;
     FILE* hwinfo = fopen("nand:/sys/HWINFO_S.dat", "rb");
     if (hwinfo) {
@@ -97,20 +92,40 @@ bool hasStockMenu() {
     return false;
 }
 
+MenuRoute findMenuRoute() {
+    if (!isDsiConsole()) return MenuRoute::Unavailable;
+    const bool flashcart = fsManager().isFlashcart();
+    struct stat st;
+    // On a cart, require a readable console SD so we can rule out hiyaCFW.
+    if (flashcart && (!fsManager().isSDInserted() ||
+                      stat("sd:/", &st) != 0 || !S_ISDIR(st.st_mode)))
+        return MenuRoute::Unavailable;
+
+    const int hiyaStatus = stat("sd:/hiya/bootloader.nds", &st);
+    const bool hiya = hiyaStatus == 0 && S_ISREG(st.st_mode);
+    if (flashcart && (hiya || (hiyaStatus != 0 && errno != ENOENT)))
+        return MenuRoute::Unavailable;
+    if (!fsManager().mountNand()) return MenuRoute::Unavailable;
+
+    const auto patched = hiya ? PatchedMenu::Missing : probePatchedMenu();
+    if (patched == PatchedMenu::Valid) return MenuRoute::Patched;
+    // The generic MENU request remains exclusive to the existing DSi SD route.
+    if (!flashcart && patched == PatchedMenu::Missing && hasStockMenu())
+        return MenuRoute::Stock;
+    return MenuRoute::Unavailable;
+}
+
 }  // namespace
 
 bool hasDsiMenuLauncher() {
-    if (!canAccessDsiMenu()) return false;
-    const auto patched = probePatchedMenu();
-    return patched == PatchedMenu::Valid || (patched == PatchedMenu::Missing && hasStockMenu());
+    return findMenuRoute() != MenuRoute::Unavailable;
 }
 
 bool launchDsiMenu(bool (*prepare)(bool patched)) {
-    if (!canAccessDsiMenu()) return false;
-    const auto patched = probePatchedMenu();
-    if (patched == PatchedMenu::Invalid) return false;
-    if (!prepare(patched == PatchedMenu::Valid)) return true;
-    if (patched == PatchedMenu::Valid) {
+    const auto route = findMenuRoute();
+    if (route == MenuRoute::Unavailable) return false;
+    if (!prepare(route == MenuRoute::Patched)) return true;
+    if (route == MenuRoute::Patched) {
         memset((void*)0x02000300, 0, 0x20);
         return bootUnlaunchPath(patchedMenuPath);
     }
